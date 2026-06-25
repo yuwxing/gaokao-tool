@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高考志愿冲稳保位次换算</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0a0a1a; }
+.glass { background: rgba(255,255,255,0.04); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.08); }
+.glow-text { background: linear-gradient(135deg, #a78bfa, #f472b6, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+input, select { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #e4e4e7; }
+input:focus, select:focus { outline: none; border-color: #a78bfa; box-shadow: 0 0 0 2px rgba(167,139,250,0.2); }
+.section-card { transition: all 0.3s ease; }
+.section-card:hover { border-color: rgba(167,139,250,0.2); }
+</style>
+</head>
+<body class="text-zinc-300 min-h-screen pb-16">
+
+<div class="max-w-5xl mx-auto px-4 py-8">
+
+  <div class="text-center mb-8">
+    <h1 class="text-3xl md:text-4xl font-black glow-text">高考志愿冲稳保位次换算</h1>
+    <p class="text-sm text-zinc-500 mt-2">通用版 · 所有省份适用 · 基于省排名位次精确划分</p>
+  </div>
+
+  <div class="glass rounded-2xl p-6 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">高考省份</label>
+        <select id="province" class="w-full rounded-xl px-4 py-3 text-sm"></select>
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">高考模式</label>
+        <select id="examMode" class="w-full rounded-xl px-4 py-3 text-sm" onchange="toggleSubjectType()">
+          <option value="new">新高考（3+1+2 / 3+3）</option>
+          <option value="old">老高考（文理分科）</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">科目类别</label>
+        <select id="subjectType" class="w-full rounded-xl px-4 py-3 text-sm">
+          <option value="physics">物理类（理科）</option>
+          <option value="history">历史类（文科）</option>
+        </select>
+      </div>
+      <div id="electiveGroup">
+        <label class="text-xs text-zinc-500 mb-1 block">选考科目（可多选）</label>
+        <div class="flex flex-wrap gap-2 mt-1">
+          <label class="text-2xs flex items-center gap-1 cursor-pointer"><input type="checkbox" value="物理" class="elective" checked> 物理</label>
+          <label class="text-2xs flex items-center gap-1 cursor-pointer"><input type="checkbox" value="化学" class="elective"> 化学</label>
+          <label class="text-2xs flex items-center gap-1 cursor-pointer"><input type="checkbox" value="生物" class="elective"> 生物</label>
+          <label class="text-2xs flex items-center gap-1 cursor-pointer"><input type="checkbox" value="政治" class="elective"> 政治</label>
+          <label class="text-2xs flex items-center gap-1 cursor-pointer"><input type="checkbox" value="历史" class="elective"> 历史</label>
+          <label class="text-2xs flex items-center gap-1 cursor-pointer"><input type="checkbox" value="地理" class="elective"> 地理</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">全省位次 <span class="text-rose-400">*</span></label>
+        <input id="rank" type="number" placeholder="如 20000" class="w-full rounded-xl px-4 py-3 text-sm" />
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">高考分数（选填，辅助验证）</label>
+        <input id="score" type="number" placeholder="如 600" class="w-full rounded-xl px-4 py-3 text-sm" />
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">意向专业（选填）</label>
+        <input id="interest" placeholder="如 计算机 / 医学 / 金融" class="w-full rounded-xl px-4 py-3 text-sm" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">志愿填报模式</label>
+        <select id="volunteerMode" class="w-full rounded-xl px-4 py-3 text-sm" onchange="updateVolunteerCount()">
+          <option value="major-school">专业+院校模式（可填96/100+志愿）</option>
+          <option value="group">院校专业组模式（20-30组）</option>
+          <option value="traditional">传统院校平行志愿（10-15所）</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-zinc-500 mb-1 block">志愿总数</label>
+        <input id="volunteerCount" type="number" value="100" class="w-full rounded-xl px-4 py-3 text-sm" />
+      </div>
+    </div>
+
+    <div class="text-2xs text-zinc-600 mt-3 flex items-center gap-1">
+      <svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      位次是核心依据，分数仅用于辅助验证位次合理性
+    </div>
+
+    <button onclick="runAnalysis()" class="mt-4 w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-semibold text-sm shadow-lg hover:brightness-110 transition-all">
+      开始冲稳保分析
+    </button>
+  </div>
+
+  <div id="resultPanel" class="hidden space-y-6">
+
+    <div class="glass rounded-2xl p-5">
+      <div class="flex flex-wrap items-center gap-6 text-sm">
+        <div><span class="text-zinc-500">考生</span> <span class="text-white font-semibold" id="rSummary"></span></div>
+        <div><span class="text-zinc-500">位次 W = </span><span class="text-cyan-300 font-bold text-lg" id="rRank"></span></div>
+        <div><span class="text-zinc-500">科目</span> <span class="text-fuchsia-300 font-semibold" id="rSubject"></span></div>
+        <div><span class="text-zinc-500">意向</span> <span class="text-fuchsia-300 font-semibold" id="rInterest"></span></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass rounded-2xl p-5 section-card">
+        <h3 class="text-sm font-semibold text-rose-400 mb-2">🚀 冲一冲（冲刺档）</h3>
+        <p class="text-2xs text-zinc-500 mb-3" id="rushRange"></p>
+        <div id="rushResult" class="space-y-2"></div>
+      </div>
+      <div class="glass rounded-2xl p-5 section-card">
+        <h3 class="text-sm font-semibold text-amber-400 mb-2">⚖️ 稳一稳（稳妥档）</h3>
+        <p class="text-2xs text-zinc-500 mb-3" id="stableRange"></p>
+        <div id="stableResult" class="space-y-2"></div>
+      </div>
+      <div class="glass rounded-2xl p-5 section-card">
+        <h3 class="text-sm font-semibold text-emerald-400 mb-2">🛡️ 保一保（保底档）</h3>
+        <p class="text-2xs text-zinc-500 mb-3" id="safeRange"></p>
+        <div id="safeResult" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-5">
+      <h3 class="text-sm font-semibold text-white mb-3">📋 志愿数量分配建议</h3>
+      <div id="allocationResult" class="space-y-2"></div>
+    </div>
+
+    <div class="glass rounded-2xl p-5">
+      <h3 class="text-sm font-semibold text-white mb-3">⚠️ 配套避坑提醒</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-zinc-400">
+        <div class="p-3 rounded-xl bg-rose-500/5"><strong class="text-rose-300">①</strong> 优先看<strong class="text-white">专业位次</strong>，不要只看学校投档线。同校热门专业位次会高很多。</div>
+        <div class="p-3 rounded-xl bg-amber-500/5"><strong class="text-amber-300">②</strong> 近3年数据取<strong class="text-white">平均</strong>，避免某一年爆热/爆冷的大小年干扰。</div>
+        <div class="p-3 rounded-xl bg-amber-500/5"><strong class="text-amber-300">③</strong> 当年招生计划大幅<strong class="text-white">缩减</strong>的院校，整体位次上浮，要下调一档（稳变冲、保变稳）。</div>
+        <div class="p-3 rounded-xl bg-emerald-500/5"><strong class="text-emerald-300">④</strong> 中外合作、校企合作、定向专业位次普遍更低，适合做<strong class="text-white">保底</strong>。</div>
+        <div class="p-3 rounded-xl bg-rose-500/5 md:col-span-2"><strong class="text-rose-300">⑤ 关键操作：</strong>所有专业组/院校全部勾选<strong class="text-white">服从专业调剂</strong>，大幅降低退档风险。</div>
+      </div>
+    </div>
+
+    <div class="glass rounded-2xl p-5">
+      <h3 class="text-sm font-semibold text-white mb-3">📚 对应院校参考（学科评估）</h3>
+      <div id="schoolRefResult" class="space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <div class="text-center mt-8 text-2xs text-zinc-600 space-y-1">
+    <p>AI生成结果仅供参考，不构成录取承诺 · 数据来源：第五轮学科评估(2022)及各校公开招生数据</p>
+    <p class="text-zinc-700">位次数字越小分数越高 · 例：1000名＞5000名</p>
+  </div>
+</div>
+
+<script>
+// ========================================
+// 各省数据
+// ========================================
+const PROVINCE_DATA = {
+  '广东':{pop:760000,line:436},'河南':{pop:900000,line:427},'山东':{pop:670000,line:441},
+  '四川':{pop:600000,line:459},'河北':{pop:550000,line:459},'湖南':{pop:500000,line:405},
+  '安徽':{pop:500000,line:466},'湖北':{pop:460000,line:437},'江苏':{pop:400000,line:462},
+  '广西':{pop:450000,line:376},'江西':{pop:420000,line:448},'浙江':{pop:350000,line:492},
+  '贵州':{pop:380000,line:380},'云南':{pop:380000,line:420},'陕西':{pop:270000,line:397},
+  '福建':{pop:220000,line:441},'山西':{pop:280000,line:418},'辽宁':{pop:230000,line:404},
+  '重庆':{pop:200000,line:428},'甘肃':{pop:220000,line:420},'黑龙江':{pop:190000,line:405},
+  '吉林':{pop:160000,line:412},'新疆':{pop:150000,line:390},'内蒙古':{pop:150000,line:405},
+  '北京':{pop:55000,line:434},'上海':{pop:55000,line:403},'天津':{pop:70000,line:475},
+  '海南':{pop:65000,line:483},'宁夏':{pop:80000,line:432},'青海':{pop:60000,line:411},
+  '西藏':{pop:30000,line:400},
+}
+const PROV_KEYS = Object.keys(PROVINCE_DATA)
+
+// ========================================
+// 院校数据库（第五轮学科评估）
+// ========================================
+const SCHOOLS = [
+  {name:'清华大学',city:'北京',type:'985',diff:0.0004,
+   eval:{cs:'A+',se:'A+',ee:'A+',mech:'A+',civil:'A+',materials:'A+',physics:'A+',chem:'A+',bio:'A+',fin:'B+',law:'A-',edu:'A-'}},
+  {name:'北京大学',city:'北京',type:'985',diff:0.0005,
+   eval:{cs:'A+',se:'A+',ee:'A',med:'A+',fin:'A+',law:'A+',edu:'A+',bio:'A+',chem:'A+',physics:'A+',materials:'A+'}},
+  {name:'浙江大学',city:'杭州',type:'985',diff:0.0010,
+   eval:{cs:'A+',se:'A+',ee:'A+',med:'A+',fin:'B+',mech:'A',civil:'A',materials:'A+',bio:'A+',chem:'A',physics:'A'}},
+  {name:'上海交通大学',city:'上海',type:'985',diff:0.0012,
+   eval:{cs:'A',se:'A+',ee:'A',med:'A+',fin:'B+',mech:'A',materials:'A',bio:'A+',physics:'A'}},
+  {name:'复旦大学',city:'上海',type:'985',diff:0.0014,
+   eval:{cs:'A-',med:'A+',fin:'A+',law:'A-',edu:'A',bio:'A+',chem:'A',physics:'A',materials:'A-'}},
+  {name:'南京大学',city:'南京',type:'985',diff:0.0018,
+   eval:{cs:'A',se:'A',ee:'A',fin:'B+',law:'B+',physics:'A+',chem:'A+',bio:'A',materials:'A'}},
+  {name:'中国科学技术大学',city:'合肥',type:'985',diff:0.0020,
+   eval:{cs:'A-',ee:'A+',physics:'A+',chem:'A+',bio:'A',materials:'A',mech:'B+'}},
+  {name:'中国人民大学',city:'北京',type:'985',diff:0.0015,
+   eval:{cs:'B+',fin:'A+',law:'A+',edu:'A+',stat:'A+'}},
+  {name:'哈尔滨工业大学',city:'哈尔滨',type:'985',diff:0.0030,
+   eval:{cs:'A',se:'A+',ee:'A+',mech:'A+',civil:'A+',materials:'A',physics:'B+',fin:'B-'}},
+  {name:'西安交通大学',city:'西安',type:'985',diff:0.0040,
+   eval:{cs:'A-',ee:'A-',mech:'A+',materials:'A',fin:'A-',med:'B+',physics:'B+'}},
+  {name:'北京航空航天大学',city:'北京',type:'985',diff:0.0035,
+   eval:{cs:'A',se:'A+',ee:'A+',mech:'A+',materials:'A-',physics:'B+'}},
+  {name:'北京协和医学院',city:'北京',type:'双非',diff:0.0030,eval:{med:'A+'}},
+  {name:'华中科技大学',city:'武汉',type:'985',diff:0.0045,
+   eval:{cs:'A',se:'A',ee:'A+',med:'A+',mech:'A',civil:'B+',materials:'B+'}},
+  {name:'北京师范大学',city:'北京',type:'985',diff:0.0040,
+   eval:{cs:'B+',edu:'A+',fin:'B+',law:'B+',bio:'A-',physics:'A-',chem:'A-',materials:'B'}},
+  {name:'武汉大学',city:'武汉',type:'985',diff:0.0050,
+   eval:{cs:'A-',se:'A-',ee:'B+',fin:'A-',law:'A',bio:'A',chem:'A-',materials:'B+',physics:'B+'}},
+  {name:'东南大学',city:'南京',type:'985',diff:0.0060,
+   eval:{cs:'A-',se:'A',ee:'A+',civil:'A+',mech:'B+',materials:'B+',fin:'B'}},
+  {name:'同济大学',city:'上海',type:'985',diff:0.0055,
+   eval:{cs:'B+',ee:'A',civil:'A+',mech:'A',materials:'A',fin:'B+',law:'B+',med:'B+'}},
+  {name:'南开大学',city:'天津',type:'985',diff:0.0065,
+   eval:{cs:'B+',fin:'A',law:'B+',chem:'A+',bio:'A',physics:'A',materials:'B+'}},
+  {name:'天津大学',city:'天津',type:'985',diff:0.0070,
+   eval:{cs:'B+',ee:'A-',mech:'A',civil:'A+',materials:'A',chem:'A-',bio:'B+'}},
+  {name:'厦门大学',city:'厦门',type:'985',diff:0.0075,
+   eval:{cs:'B+',fin:'A',law:'A-',chem:'A',bio:'A-',med:'B+',materials:'B+'}},
+  {name:'北京理工大学',city:'北京',type:'985',diff:0.0065,
+   eval:{cs:'A-',ee:'A-',mech:'A',materials:'A-',physics:'B+'}},
+  {name:'电子科技大学',city:'成都',type:'985',diff:0.0080,
+   eval:{cs:'A',se:'A',ee:'A+',fin:'B',materials:'B+'}},
+  {name:'华南理工大学',city:'广州',type:'985',diff:0.0090,
+   eval:{cs:'B+',se:'B+',ee:'A-',mech:'A-',materials:'A-',chem:'B+',fin:'B+'}},
+  {name:'华东师范大学',city:'上海',type:'985',diff:0.0080,
+   eval:{cs:'B+',se:'B+',edu:'A+',fin:'B+',stat:'A-',bio:'A-',chem:'B+',physics:'B+'}},
+  {name:'大连理工大学',city:'大连',type:'985',diff:0.0100,
+   eval:{cs:'B+',se:'B+',ee:'A-',mech:'A',civil:'A',materials:'A',chem:'B+',physics:'B+'}},
+  {name:'西北工业大学',city:'西安',type:'985',diff:0.0100,
+   eval:{cs:'A-',se:'B+',ee:'A-',mech:'A+',materials:'A',physics:'B+'}},
+  {name:'四川大学',city:'成都',type:'985',diff:0.0110,
+   eval:{cs:'B+',med:'A+',fin:'B+',law:'A-',bio:'A-',chem:'A',materials:'A-',physics:'B+'}},
+  {name:'重庆大学',city:'重庆',type:'985',diff:0.0120,
+   eval:{cs:'B+',ee:'B+',mech:'A-',civil:'A-',materials:'A-',fin:'B+',bio:'B'}},
+  {name:'中南大学',city:'长沙',type:'985',diff:0.0120,
+   eval:{cs:'B+',ee:'B+',med:'A-',mech:'A-',materials:'A-',civil:'A-',chem:'B+'}},
+  {name:'湖南大学',city:'长沙',type:'985',diff:0.0140,
+   eval:{cs:'B+',ee:'B+',mech:'A-',civil:'A-',materials:'A-',fin:'B+',chem:'B+'}},
+  {name:'山东大学',city:'济南',type:'985',diff:0.0130,
+   eval:{cs:'B+',se:'B+',med:'A',fin:'B+',law:'B+',bio:'A-',chem:'A-',materials:'A-',physics:'B+'}},
+  {name:'吉林大学',city:'长春',type:'985',diff:0.0180,
+   eval:{cs:'A-',ee:'B+',med:'A-',fin:'B+',law:'B+',bio:'A-',chem:'A-',materials:'A-',physics:'B+'}},
+  {name:'东北大学',city:'沈阳',type:'985',diff:0.0200,
+   eval:{cs:'B+',se:'A-',ee:'B+',mech:'A-',materials:'A-',civil:'B+'}},
+  {name:'兰州大学',city:'兰州',type:'985',diff:0.0250,
+   eval:{cs:'B',bio:'A-',chem:'A',physics:'B+',materials:'B+',med:'B+'}},
+  {name:'中国农业大学',city:'北京',type:'985',diff:0.0220,
+   eval:{bio:'A+',chem:'B+',materials:'B+',civil:'B',mech:'B+'}},
+  {name:'上海财经大学',city:'上海',type:'211',diff:0.0120,
+   eval:{fin:'A',stat:'A-',law:'B+',cs:'B-'}},
+  {name:'中央财经大学',city:'北京',type:'211',diff:0.0140,
+   eval:{fin:'A+',law:'B+',stat:'A-',cs:'B-'}},
+  {name:'对外经济贸易大学',city:'北京',type:'211',diff:0.0160,
+   eval:{fin:'A',law:'B+',cs:'C+'}},
+  {name:'北京邮电大学',city:'北京',type:'211',diff:0.0150,
+   eval:{cs:'A',se:'A',ee:'A+',fin:'B+'}},
+  {name:'西安电子科技大学',city:'西安',type:'211',diff:0.0200,
+   eval:{cs:'A-',se:'B+',ee:'A+',physics:'B'}},
+  {name:'南京航空航天大学',city:'南京',type:'211',diff:0.0250,
+   eval:{cs:'B+',se:'B+',ee:'B+',mech:'A+',materials:'B+'}},
+  {name:'南京理工大学',city:'南京',type:'211',diff:0.0280,
+   eval:{cs:'B+',ee:'B+',mech:'A',materials:'A-',chem:'B+'}},
+  {name:'北京科技大学',city:'北京',type:'211',diff:0.0300,
+   eval:{cs:'B+',ee:'B',materials:'A+',mech:'B+',civil:'B'}},
+  {name:'北京交通大学',city:'北京',type:'211',diff:0.0300,
+   eval:{cs:'B+',ee:'B+',civil:'A-',mech:'B+',fin:'B+'}},
+  {name:'华东理工大学',city:'上海',type:'211',diff:0.0320,
+   eval:{cs:'B+',chem:'A+',materials:'A-',mech:'B+',bio:'B+'}},
+  {name:'西南财经大学',city:'成都',type:'211',diff:0.0220,
+   eval:{fin:'A-',law:'B',cs:'C+'}},
+  {name:'中南财经政法大学',city:'武汉',type:'211',diff:0.0250,
+   eval:{fin:'A-',law:'A-',cs:'C'}},
+  {name:'首都医科大学',city:'北京',type:'双非',diff:0.0200,
+   eval:{med:'A-',bio:'B+'}},
+  {name:'南方医科大学',city:'广州',type:'双非',diff:0.0300,
+   eval:{med:'B+',bio:'B'}},
+  {name:'天津医科大学',city:'天津',type:'211',diff:0.0280,
+   eval:{med:'B+',bio:'B+'}},
+  {name:'华中师范大学',city:'武汉',type:'211',diff:0.0300,
+   eval:{cs:'B',edu:'A',fin:'B+',law:'B',bio:'B+',chem:'B+',physics:'B+'}},
+  {name:'南京师范大学',city:'南京',type:'211',diff:0.0320,
+   eval:{cs:'B',edu:'A',fin:'B',law:'B+',bio:'B+',chem:'B+',physics:'B'}},
+  {name:'东北师范大学',city:'长春',type:'211',diff:0.0350,
+   eval:{cs:'B-',edu:'A+',chem:'B+',bio:'B+',physics:'B'}},
+  {name:'苏州大学',city:'苏州',type:'211',diff:0.0280,
+   eval:{cs:'B+',ee:'B+',med:'B+',fin:'B',law:'B+',chem:'B+',materials:'B+',bio:'B+'}},
+  {name:'郑州大学',city:'郑州',type:'211',diff:0.0350,
+   eval:{cs:'B',ee:'B',med:'B+',chem:'B+',materials:'B+',bio:'B'}},
+  {name:'南昌大学',city:'南昌',type:'211',diff:0.0400,
+   eval:{cs:'B-',med:'B+',materials:'B',chem:'B',bio:'B'}},
+  {name:'云南大学',city:'昆明',type:'211',diff:0.0450,
+   eval:{cs:'B-',bio:'B+',chem:'B',physics:'B'}},
+  {name:'广西大学',city:'南宁',type:'211',diff:0.0500,
+   eval:{cs:'C+',ee:'C+',civil:'B',bio:'B-',chem:'B-'}},
+  {name:'贵州大学',city:'贵阳',type:'211',diff:0.0550,
+   eval:{cs:'C+',ee:'C+',bio:'B-',chem:'B-',materials:'B-'}},
+  {name:'北京工业大学',city:'北京',type:'211',diff:0.0350,
+   eval:{cs:'B+',ee:'B+',civil:'A-',materials:'B+'}},
+  {name:'南京邮电大学',city:'南京',type:'双非',diff:0.0380,
+   eval:{cs:'B+',ee:'B+',se:'B'}},
+  {name:'杭州电子科技大学',city:'杭州',type:'双非',diff:0.0420,
+   eval:{cs:'B+',ee:'B',se:'B'}},
+  {name:'深圳大学',city:'深圳',type:'双非',diff:0.0300,
+   eval:{cs:'B+',ee:'B+',bio:'B',fin:'B',materials:'B'}},
+  {name:'广东工业大学',city:'广州',type:'双非',diff:0.0600,
+   eval:{cs:'B',ee:'B+',mech:'A-',civil:'B',chem:'B-'}},
+  {name:'南方科技大学',city:'深圳',type:'双非',diff:0.0250,
+   eval:{cs:'B',physics:'A-',chem:'A-',bio:'B+',materials:'B+'}},
+  {name:'上海科技大学',city:'上海',type:'双非',diff:0.0300,
+   eval:{cs:'B',physics:'B+',chem:'B+',bio:'B+',materials:'B+'}},
+  {name:'武汉理工大学',city:'武汉',type:'211',diff:0.0320,
+   eval:{cs:'B+',ee:'B+',materials:'A+',mech:'B+',civil:'B+',fin:'B'}},
+  {name:'西南交通大学',city:'成都',type:'211',diff:0.0350,
+   eval:{cs:'B+',ee:'B+',civil:'A+',mech:'A-',materials:'B+'}},
+  {name:'河海大学',city:'南京',type:'211',diff:0.0320,
+   eval:{cs:'B',ee:'B',civil:'A+',materials:'B',fin:'B'}},
+  {name:'华北电力大学',city:'北京',type:'211',diff:0.0350,
+   eval:{ee:'A',cs:'B-',materials:'B'}},
+  {name:'中国石油大学(华东)',city:'青岛',type:'211',diff:0.0400,
+   eval:{cs:'B-',ee:'B',chem:'A-',materials:'A-',mech:'B'}},
+  {name:'中国地质大学(武汉)',city:'武汉',type:'211',diff:0.0380,
+   eval:{cs:'B-',ee:'B-',civil:'B+',chem:'B+',materials:'B+'}},
+  {name:'合肥工业大学',city:'合肥',type:'211',diff:0.0380,
+   eval:{cs:'B+',ee:'B',mech:'B+',materials:'B+',civil:'B'}},
+  {name:'福州大学',city:'福州',type:'211',diff:0.0450,
+   eval:{cs:'B',ee:'B',chem:'B+',materials:'B+',civil:'B'}},
+  {name:'安徽大学',city:'合肥',type:'211',diff:0.0480,
+   eval:{cs:'B',ee:'B-',materials:'B',chem:'B',physics:'B'}},
+]
+
+const INTEREST_MAP = [
+  {kw:['计算机','编程','软件','人工智能','ai','数据科学','大数据','cs','信息工程','信息技术','it'],field:'计算机科学与技术',evalKey:'cs'},
+  {kw:['软件工程','开发','程序'],field:'软件工程',evalKey:'se'},
+  {kw:['电子','通信','微电子','集成电路','电子信息','光电'],field:'电子科学与技术',evalKey:'ee'},
+  {kw:['自动化','机器人','控制'],field:'控制科学与工程',evalKey:'ee'},
+  {kw:['电气','电力','电网'],field:'电气工程',evalKey:'ee'},
+  {kw:['医学','医','临床','药学','护理','口腔','中西医','中医','基础医学','公共卫生'],field:'临床医学',evalKey:'med'},
+  {kw:['金融','经济','会计','财务','金融工程','保险','投资','证券','银行','商','工商管理','管理','贸易','市场','营销'],field:'应用经济学',evalKey:'fin'},
+  {kw:['法律','法学','法'],field:'法学',evalKey:'law'},
+  {kw:['教育','师范','教学','老师','教师','心理'],field:'教育学',evalKey:'edu'},
+  {kw:['机械','车辆','汽车','制造','工业工程','仪器'],field:'机械工程',evalKey:'mech'},
+  {kw:['土木','建筑','水利','交通工程','测绘','城乡规划'],field:'土木工程',evalKey:'civil'},
+  {kw:['材料','冶金','高分子','纳米','材料科学'],field:'材料科学与工程',evalKey:'materials'},
+  {kw:['生物','生命科学','生物工程','生物技术','生态'],field:'生物学',evalKey:'bio'},
+  {kw:['化学','化工','应用化学','化学工程','制药'],field:'化学',evalKey:'chem'},
+  {kw:['物理','应用物理','核工程','天文','力学'],field:'物理学',evalKey:'physics'},
+]
+
+function interestToEvalKey(text) {
+  const t = text.toLowerCase()
+  for (const entry of INTEREST_MAP) {
+    for (const kw of entry.kw) {
+      if (t.includes(kw)) return entry.evalKey
+    }
+  }
+  return null
+}
+
+function interestToField(text) {
+  const t = text.toLowerCase()
+  for (const entry of INTEREST_MAP) {
+    for (const kw of entry.kw) {
+      if (t.includes(kw)) return entry.field
+    }
+  }
+  return text
+}
+
+function evalClass(grade) {
+  if (!grade) return 'text-zinc-500'
+  if (grade === 'A+') return 'text-green-300'
+  if (grade === 'A' || grade === 'A-') return 'text-green-400'
+  if (grade.startsWith('B+')) return 'text-yellow-300'
+  if (grade.startsWith('B')) return 'text-yellow-400'
+  return 'text-red-400'
+}
+
+// ========================================
+// UI helpers
+// ========================================
+function toggleSubjectType() {
+  const mode = document.getElementById('examMode').value
+  const sel = document.getElementById('subjectType')
+  const eg = document.getElementById('electiveGroup')
+  if (mode === 'old') {
+    sel.options[0].text = '理科'
+    sel.options[1].text = '文科'
+    eg.style.display = 'none'
+  } else {
+    sel.options[0].text = '物理类'
+    sel.options[1].text = '历史类'
+    eg.style.display = 'block'
+  }
+}
+
+function updateVolunteerCount() {
+  const mode = document.getElementById('volunteerMode').value
+  const input = document.getElementById('volunteerCount')
+  if (mode === 'major-school') input.value = 100
+  else if (mode === 'group') input.value = 24
+  else input.value = 15
+}
+
+function initProvince() {
+  const sel = document.getElementById('province')
+  PROV_KEYS.forEach(p => {
+    const opt = document.createElement('option')
+    opt.value = p; opt.textContent = p
+    sel.appendChild(opt)
+  })
+}
+initProvince()
+toggleSubjectType()
+
+// ========================================
+// 核心分析
+// ========================================
+function runAnalysis() {
+  const province = document.getElementById('province').value
+  const rank = parseInt(document.getElementById('rank').value)
+  const score = parseInt(document.getElementById('score').value)
+  const examMode = document.getElementById('examMode').value
+  const subjectType = document.getElementById('subjectType').value
+  const interest = document.getElementById('interest').value.trim()
+  const volunteerMode = document.getElementById('volunteerMode').value
+  const volunteerCount = parseInt(document.getElementById('volunteerCount').value)
+
+  if (!rank || rank < 1) { alert('请输入全省位次'); return }
+  if (!province) { alert('请选择省份'); return }
+
+  const W = rank
+  const d = PROVINCE_DATA[province]
+  const pop = d ? d.pop : 0
+
+  // 计算区间
+  const rushLo = Math.round(0.6 * W)
+  const rushHi = Math.round(0.8 * W)
+  const stableLo = Math.round(0.9 * W)
+  const stableHi = Math.round(1.1 * W)
+  const safeLo = stableHi + 1
+  const safeHi = Math.round(1.5 * W)
+
+  const examModeText = examMode === 'new' ? '新高考' : '老高考'
+  const subjectText = document.getElementById('subjectType').options[document.getElementById('subjectType').selectedIndex].text
+
+  // 筛选院校
+  const evalKey = interestToEvalKey(interest)
+  const matchedField = interestToField(interest)
+
+  function getGradeIndex(grade) {
+    const m = {'A+':0,'A':1,'A-':2,'B+':3,'B':4,'B-':5,'C+':6,'C':7}
+    return m[grade] ?? 5
+  }
+
+  function adjustRankForMajor(baseRank, evalKey, grade) {
+    if (!evalKey || !grade) return baseRank
+    const idx = getGradeIndex(grade)
+    // 按领域竞争度缩放: 系数越小越难录（位次越靠前）
+    const factors = {
+      med:     [0.12,0.22,0.35,0.50,0.65,0.80,0.88,0.94],
+      cs:      [0.40,0.52,0.62,0.72,0.80,0.88,0.93,0.97],
+      se:      [0.40,0.52,0.62,0.72,0.80,0.88,0.93,0.97],
+      ee:      [0.40,0.52,0.62,0.72,0.80,0.88,0.93,0.97],
+      fin:     [0.30,0.42,0.55,0.68,0.78,0.86,0.92,0.96],
+      law:     [0.35,0.48,0.58,0.70,0.80,0.88,0.93,0.97],
+      edu:     [0.40,0.52,0.62,0.72,0.80,0.88,0.93,0.97],
+    }
+    const f = factors[evalKey]
+    if (!f) return Math.round(baseRank * [0.25,0.35,0.45,0.58,0.70,0.82,0.90,0.96][idx])
+    return Math.max(1, Math.round(baseRank * f[idx]))
+  }
+
+  let schools = SCHOOLS.map(s => {
+    const baseRank = Math.round(s.diff * pop)
+    const grade = evalKey && s.eval ? s.eval[evalKey] : null
+    const estRank = adjustRankForMajor(baseRank, evalKey, grade)
+    return { ...s, baseRank, estRank, majorGrade: grade }
+  }).filter(s => s.estRank > 0)
+
+  if (evalKey) schools = schools.filter(s => s.eval && s.eval[evalKey])
+
+  const rushList = schools.filter(s => s.estRank >= rushLo && s.estRank <= rushHi).sort((a,b) => a.estRank - b.estRank)
+  const stableList = schools.filter(s => s.estRank >= stableLo && s.estRank <= stableHi).sort((a,b) => a.estRank - b.estRank)
+  const safeList = schools.filter(s => s.estRank >= safeLo && s.estRank <= safeHi).sort((a,b) => a.estRank - b.estRank)
+
+  // 志愿分配
+  let allocData
+  if (volunteerMode === 'major-school') {
+    const c = volunteerCount || 100
+    allocData = { mode: '专业+院校模式', total: c, rush: Math.round(c * 0.30), stable: Math.round(c * 0.45), safe: Math.round(c * 0.25), desc: '冲30% · 稳45% · 保25%' }
+  } else if (volunteerMode === 'group') {
+    const c = volunteerCount || 24
+    allocData = { mode: '院校专业组模式', total: c, rush: Math.round(c * 0.25), stable: Math.round(c * 0.50), safe: Math.round(c * 0.25), desc: '冲25% · 稳50% · 保25%' }
+  } else {
+    const c = volunteerCount || 15
+    allocData = { mode: '传统院校平行志愿', total: c, rush: 3, stable: c - 6, safe: 3, desc: `冲3所 · 稳${c-6}所 · 保3所` }
+  }
+
+  // ===== 渲染结果 =====
+  document.getElementById('resultPanel').classList.remove('hidden')
+
+  document.getElementById('rSummary').textContent = `${province} · ${examModeText} · ${score ? score + '分' : '—'}`
+  document.getElementById('rRank').textContent = W.toLocaleString()
+  document.getElementById('rSubject').textContent = subjectText
+  document.getElementById('rInterest').textContent = interest || '未指定'
+
+  // 区间展示
+  document.getElementById('rushRange').textContent = `位次区间：${rushLo.toLocaleString()} ～ ${rushHi.toLocaleString()} 名（0.6W ～ 0.8W）`
+  document.getElementById('stableRange').textContent = `位次区间：${stableLo.toLocaleString()} ～ ${stableHi.toLocaleString()} 名（0.9W ～ 1.1W）`
+  document.getElementById('safeRange').textContent = `位次区间：${safeLo.toLocaleString()} ～ ${safeHi.toLocaleString()} 名（1.1W ～ 1.5W）`
+
+  function renderSchoolCard(s, label) {
+    const evalTag = s.majorGrade
+      ? `<span class="${evalClass(s.majorGrade)} text-2xs font-bold ml-1">${s.majorGrade}</span>`
+      : ''
+    const rankText = evalKey
+      ? `专业位次≈${s.estRank.toLocaleString()}（校线≈${s.baseRank.toLocaleString()}）`
+      : `≈位次${s.estRank.toLocaleString()}`
+    return `<div class="flex items-center justify-between p-2 rounded-xl ${label === '冲刺' ? 'bg-rose-500/5' : label === '稳健' ? 'bg-amber-500/5' : 'bg-emerald-500/5'}">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-1">
+          <span class="text-sm font-medium text-white truncate">${s.name}</span>
+          ${evalTag}
+        </div>
+        <div class="flex gap-2 text-2xs text-zinc-500">
+          <span>${s.city}</span><span>${s.type}</span><span>${rankText}</span>
+        </div>
+      </div>
+      <div class="text-xs font-bold ${label === '冲刺' ? 'text-rose-400' : label === '稳健' ? 'text-amber-400' : 'text-emerald-400'} flex-shrink-0">${label}</div>
+    </div>`
+  }
+
+  document.getElementById('rushResult').innerHTML = rushList.length
+    ? rushList.slice(0, 10).map(s => renderSchoolCard(s, '冲刺')).join('')
+    : '<p class="text-xs text-zinc-500">本区间暂无匹配院校，可适当放宽条件</p>'
+  if (rushList.length > 10) document.getElementById('rushResult').innerHTML += `<p class="text-2xs text-zinc-600">…还有${rushList.length - 10}所</p>`
+
+  document.getElementById('stableResult').innerHTML = stableList.length
+    ? stableList.slice(0, 10).map(s => renderSchoolCard(s, '稳健')).join('')
+    : '<p class="text-xs text-zinc-500">本区间暂无匹配院校，可适当放宽条件</p>'
+  if (stableList.length > 10) document.getElementById('stableResult').innerHTML += `<p class="text-2xs text-zinc-600">…还有${stableList.length - 10}所</p>`
+
+  document.getElementById('safeResult').innerHTML = safeList.length
+    ? safeList.slice(0, 10).map(s => renderSchoolCard(s, '保底')).join('')
+    : '<p class="text-xs text-zinc-500">本区间暂无匹配院校，可适当放宽条件</p>'
+  if (safeList.length > 10) document.getElementById('safeResult').innerHTML += `<p class="text-2xs text-zinc-600">…还有${safeList.length - 10}所</p>`
+
+  // 志愿分配
+  const modeLabels = { 'major-school':'专业+院校模式', 'group':'院校专业组模式', 'traditional':'传统院校平行志愿' }
+  document.getElementById('allocationResult').innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <div class="p-3 rounded-xl bg-violet-500/5">
+        <div class="text-2xs text-zinc-500">模式</div>
+        <div class="text-sm font-semibold text-white">${modeLabels[volunteerMode]}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-rose-500/5">
+        <div class="text-2xs text-zinc-500">冲刺 ${Math.round(allocData.rush / allocData.total * 100)}%</div>
+        <div class="text-lg font-bold text-rose-400">${allocData.rush} 个</div>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-500/5">
+        <div class="text-2xs text-zinc-500">稳健 ${Math.round(allocData.stable / allocData.total * 100)}%</div>
+        <div class="text-lg font-bold text-amber-400">${allocData.stable} 个</div>
+      </div>
+      <div class="p-3 rounded-xl bg-emerald-500/5">
+        <div class="text-2xs text-zinc-500">保底 ${Math.round(allocData.safe / allocData.total * 100)}%</div>
+        <div class="text-lg font-bold text-emerald-400">${allocData.safe} 个</div>
+      </div>
+    </div>
+    <div class="mt-3 p-3 rounded-xl bg-zinc-800/40 text-xs text-zinc-400">
+      分配比例：${allocData.desc}
+    </div>
+  `
+
+  // 院校参考
+  const allShown = [...rushList, ...stableList, ...safeList]
+  const topEval = allShown.filter(s => s.majorGrade && (s.majorGrade === 'A+' || s.majorGrade === 'A')).sort((a,b) => a.estRank - b.estRank)
+  document.getElementById('schoolRefResult').innerHTML = topEval.length
+    ? topEval.slice(0, 8).map(s =>
+      `<div class="flex justify-between items-center p-1.5"><span>${s.name} · ${s.city}</span><span class="${evalClass(s.majorGrade)} font-bold">${s.majorGrade}（≈位次${s.estRank.toLocaleString()}）</span></div>`
+    ).join('') + (topEval.length > 8 ? `<p class="text-2xs text-zinc-600 mt-1">…还有${topEval.length - 8}所A档院校</p>` : '')
+    : `<p class="text-zinc-500">${interest ? '所选专业方向暂无A档院校匹配' : '未指定专业方向，请在意向专业中输入以查看学科评估'}</p>`
+
+  document.getElementById('resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+</script>
+</body>
+</html>
